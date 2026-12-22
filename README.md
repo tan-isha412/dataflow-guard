@@ -72,9 +72,13 @@ and/or a real browser run (see [Testing](#testing)):
 
 - Real-time interception of prompt submissions on supported AI sites
   (button click and Enter key both handled identically)
-- Sensitive-data detection: credit cards, emails, phone numbers, AWS/
-  GitHub keys, database connection strings, IP addresses, JWTs, generic
-  secrets, and org-defined custom patterns
+- Sensitive-data detection across 25 fixed-pattern detectors — credit
+  cards, emails, phone numbers, SSNs, IBANs, US bank routing numbers,
+  database connection strings, IP addresses, JWTs, PEM private key
+  blocks, crypto wallet seed phrases (heuristic, see `docs/testing.md`
+  for the honest limitation), generic secrets, and cloud/SaaS API keys
+  (AWS, GitHub, Google, OpenAI, Anthropic, Slack, Stripe, npm,
+  SendGrid, Twilio, Azure) — plus org-defined custom patterns
 - Destination-aware risk scoring (an unrecognized AI destination is
   treated as higher risk than a known one)
 - Org-configurable policies with priority-ordered, conflict-resolved
@@ -238,11 +242,12 @@ npm run test --workspaces
 Runs Vitest across `api`, `worker`, and `extension` (unit + integration
 — the API's integration tests need a real Postgres/Redis, see
 [Local setup](#local-setup) above). Real, measured results as of the
-last hardening pass: **35/35** API test files (**146/146** tests),
-**13/13** extension test files (**113/113** tests), **1/1** worker
-test — see `docs/testing.md` for the full breakdown, every real bug
-found and fixed along the way, and one honest gap
-(`approvalExpiry.processor.js` has no dedicated test).
+detector-expansion pass: **50/51** API test files (**186/187** tests —
+see `docs/testing.md`'s "Detector expansion" section for the one
+pre-existing, unrelated failure), **13/13** extension test files
+(**113/113** tests), **1/1** worker test — see `docs/testing.md` for
+the full breakdown, every real bug found and fixed along the way, and
+one honest gap (`approvalExpiry.processor.js` has no dedicated test).
 
 ```bash
 node apps/api/scripts/benchmark.js   # real P50/P95/P99 latency, in-process + full HTTP

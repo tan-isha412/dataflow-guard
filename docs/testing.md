@@ -349,3 +349,63 @@ hidden.
 - The AWS Terraform infrastructure (`infra/aws/`) has never been
   applied against a real AWS account in this project — see
   `docs/deployment.md`.
+
+## Detector expansion (2026-12-22)
+
+Added 16 new fixed-pattern detectors to `apps/api/src/modules/inspection/
+detectors/` (9 → 25), each with its own test file following the existing
+one-file-per-detector convention. Real run, this date, local Postgres 16
++ Redis 7 (no Docker daemon available in this sandbox, so both were run
+as native processes instead of via `docker-compose.yml` — functionally
+equivalent for this purpose):
+
+```
+Test Files  50 passed | 1 failed (51)
+     Tests  186 passed | 1 failed (187)
+```
+
+New types: `AWS_SECRET_KEY` (previously declared in the shared types but
+had no detector at all), `SLACK_TOKEN`, `STRIPE_KEY`, `GOOGLE_API_KEY`,
+`GOOGLE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NPM_TOKEN`,
+`SENDGRID_API_KEY`, `TWILIO_API_KEY`, `AZURE_CONNECTION_STRING`,
+`PRIVATE_KEY` (PEM blocks), `SSN`, `IBAN`, `BANK_ROUTING_NUMBER`, and
+`CRYPTO_SEED_PHRASE`.
+
+Each one was checked against a real, correctly-shaped example before
+being considered done — not just "the regex compiles." IBAN and bank
+routing numbers are verified with their real checksum algorithms
+(ISO 7064 MOD-97-10 and the ABA weighted-sum check, respectively, in
+new `iban.util.js`/`routingNumber.util.js`), the same two-step
+"candidate regex, then validate" approach `creditCard.detector.js`
+already used with Luhn.
+
+**Two things stated honestly rather than glossed over:**
+
+- `CRYPTO_SEED_PHRASE` is NOT checked against the real BIP39 wordlist
+  (the 2048-word list every genuine wallet seed phrase is drawn from).
+  Reproducing that list accurately from memory risked silent
+  transcription errors, which is worse than not having the feature at
+  all. What's shipped instead is a structural heuristic (12 or 24
+  lowercase words, no punctuation) at a deliberately low confidence
+  score (0.4) — it will also fire on an ordinary 12-word lowercase
+  sentence. Matching against the real wordlist is a clearly separate,
+  later improvement.
+- The one failing test (`tests/unit/env.test.js`'s "leaves
+  REDIS_PASSWORD undefined when unset" case) is a pre-existing issue
+  unrelated to this work, surfaced only because this was the first time
+  the full suite was run against a real `.env` file copied from
+  `.env.example` the way the README's own setup instructions tell every
+  developer to. `.env.example`'s `REDIS_PASSWORD=` line is an empty
+  string, not an absent variable, so `dotenv` loads it as `""` into the
+  env.js-validated config — the test's assumption that `REDIS_PASSWORD`
+  would be completely unset doesn't hold once a real `.env` exists. Not
+  fixed here (out of scope for this pass); worth a one-line test fix
+  later.
+
+Not yet done: no new detector type has a UI label anywhere in the
+dashboard (none of the existing ones do either — `apps/web/src` has no
+hardcoded `DATA_TYPES` list), and the pre-existing overlap between
+detectors (e.g. the deliberately loose `PHONE` pattern matching a digit
+substring inside a Slack token or IBAN) is unchanged — detectors run
+independently with no de-duplication across types, which predates this
+work.
