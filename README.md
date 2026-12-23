@@ -78,7 +78,10 @@ and/or a real browser run (see [Testing](#testing)):
   blocks, crypto wallet seed phrases (heuristic, see `docs/testing.md`
   for the honest limitation), generic secrets, and cloud/SaaS API keys
   (AWS, GitHub, Google, OpenAI, Anthropic, Slack, Stripe, npm,
-  SendGrid, Twilio, Azure) — plus org-defined custom patterns
+  SendGrid, Twilio, Azure) — plus org-defined custom regex rules,
+  manageable from the dashboard's Custom Rules page (create, enable/
+  disable, delete) and actually applied on every real inspection, not
+  just stored
 - Destination-aware risk scoring (an unrecognized AI destination is
   treated as higher risk than a known one)
 - Org-configurable policies with priority-ordered, conflict-resolved
@@ -242,8 +245,8 @@ npm run test --workspaces
 Runs Vitest across `api`, `worker`, and `extension` (unit + integration
 — the API's integration tests need a real Postgres/Redis, see
 [Local setup](#local-setup) above). Real, measured results as of the
-detector-expansion pass: **50/51** API test files (**186/187** tests —
-see `docs/testing.md`'s "Detector expansion" section for the one
+custom-rules pass: **51/52** API test files (**196/197** tests — see
+`docs/testing.md`'s "Detector expansion" section for the one
 pre-existing, unrelated failure), **14/14** extension test files
 (**131/131** tests), **1/1** worker test — see `docs/testing.md` for
 the full breakdown, every real bug found and fixed along the way, and

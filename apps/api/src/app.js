@@ -12,6 +12,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import orgsRoutes from "./modules/orgs/orgs.routes.js";
 import usersRoutes from "./modules/users/users.routes.js";
 import inspectionRoutes from "./modules/inspection/inspection.routes.js";
+import customDetectionRuleRoutes from "./modules/inspection/customDetectionRule.routes.js";
 import policyRoutes from "./modules/policy/policy.routes.js";
 export const app = express();
 import inspectRoutes from "./modules/inspect/inspect.routes.js";
@@ -68,6 +69,7 @@ app.use(`${env.API_PREFIX}/inspect`, inspectRoutes);
 app.use(`${env.API_PREFIX}/orgs`, orgsRoutes);
 app.use(`${env.API_PREFIX}/users`, usersRoutes);
 app.use(`${env.API_PREFIX}/inspection`, inspectionRoutes);
+app.use(`${env.API_PREFIX}/custom-rules`, customDetectionRuleRoutes);
 app.use(`${env.API_PREFIX}/policy`, policyRoutes);
 
 // Liveness: "is the process up and serving HTTP at all" — no

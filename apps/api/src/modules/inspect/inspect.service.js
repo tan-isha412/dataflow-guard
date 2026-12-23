@@ -1,4 +1,5 @@
 import { detectSensitiveData } from "../inspection/inspection.service.js";
+import { getEnabledRulesForDetection } from "../inspection/customDetectionRule.service.js";
 import { calculateRiskScore } from "../risk/risk.service.js";
 import { listPolicies } from "../policy/policy.service.js";
 import { resolveDestinationContext } from "../destinations/destinations.service.js";
@@ -92,7 +93,13 @@ export async function runInspection({ organizationId, requestedByUserId, userRol
 }
 
 async function evaluate({ content, organizationId, destinationContext, userRole }) {
-  const detections = detectSensitiveData(content);
+  // customRules previously defaulted to [] here always — the org's
+  // own custom detection rules (see customDetectionRule.service.js)
+  // existed in the database and the dashboard but were never actually
+  // read by the real inspection pipeline. Fixed: fetched and passed
+  // through, same as `policies` just below.
+  const customRules = await getEnabledRulesForDetection(organizationId);
+  const detections = detectSensitiveData(content, customRules);
   const policies = await listPolicies(organizationId);
   const riskScore = calculateRiskScore(detections, destinationContext);
   return makeDecision({ content, detections, policies, riskScore, destinationContext, userRole });

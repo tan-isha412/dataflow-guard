@@ -478,3 +478,80 @@ work: +1 file/+18 tests net, after accounting for the chatgptAdapter
 refactor which changed zero externally-visible behavior, verified by
 all of chatgptAdapter.test.js's pre-existing 23 tests still passing
 unchanged.)
+
+Two more candidates were tried and failed before Perplexity succeeded,
+stated here rather than silently dropped: **DeepSeek** (chat.deepseek.com)
+rendered a completely empty page even with its hostname allowed — its
+SPA needs more subresource hosts than were worth chasing for an
+uncertain payoff. **HuggingChat** (huggingface.co/chat) looked the most
+promising of all — a real, reachable, no-login `<textarea
+placeholder="Ask anything">` with a `button[aria-label="Send message"]`
+— but typing into it (via a real click, a forced click, and
+Playwright's `fill()`) left its value empty and the Send button
+permanently disabled; it appears to silently reject input without a
+real logged-in session, a different failure mode than Claude.ai's
+Cloudflare wall or Perplexity's write-but-verify case. Not pursued
+further. Final count: 1 of 5 live-verification attempts succeeded
+(Perplexity); the other 4 (Claude.ai, Gemini, Copilot, DeepSeek,
+HuggingChat — five, not four, see above) each failed for a distinct,
+stated reason rather than being quietly skipped.
+
+## Custom detection rules: from a dead parameter to a real, wired feature
+
+`detectCustomPatterns(text, customRules)` (customPattern.detector.js)
+has existed since early in this project, but `customRules` was never
+backed by anything: no database table, no CRUD API, no dashboard UI,
+and both of its two real call sites (`inspect.service.js`'s `evaluate()`
+and `inspection.routes.js`'s `/scan`) called `detectSensitiveData(content)`
+with no second argument at all — confirmed by grepping every call site
+before touching anything. An org's "custom pattern" was, in practice,
+entirely unreachable.
+
+Built, this date, as one real feature rather than a UI stub:
+- `prisma/schema.prisma`: new `CustomDetectionRule` model (migration
+  `20261223083347_add_custom_detection_rules`, applied against a real
+  local Postgres 16).
+- `customDetectionRule.{repository,service,routes}.js` — CRUD under
+  `/api/v1/custom-rules`, same `requirePermission("policies:write")`
+  as policy configuration, same org-ownership-check-before-mutate
+  pattern as `policy.service.js` (a cross-org update/delete attempt
+  returns 404, not 403 — doesn't even confirm the id exists elsewhere).
+  An invalid regex is rejected at creation/update time with 400
+  `INVALID_PATTERN` — `new RegExp(pattern, "g")` in a try/catch —
+  rather than surfacing as a 500 on every inspection afterward.
+- `inspect.service.js` and `inspection.routes.js` now actually call
+  `getEnabledRulesForDetection(organizationId)` and pass the result
+  through. This is the fix for the dead-parameter bug above.
+- Dashboard: new `/custom-rules` page (table + create modal + an
+  enable/disable toggle + delete, all wired to real mutations) and a
+  "Custom Rules" sidebar entry.
+
+**Verified, not just asserted**:
+```
+Test Files  1 passed (1)   (tests/integration/customDetectionRule.crud.test.js)
+     Tests  10 passed (10)
+```
+including a test that creates a rule and shows it's picked up on the
+very next `/inspection/scan` call (proving the wiring fix, not just
+that the row exists in the database), one proving a disabled rule is
+NOT applied, and one proving org isolation on update/delete.
+
+Full API suite after this work: 51 test files, 196/197 tests (same one
+pre-existing, unrelated `env.test.js` failure noted above — nothing
+new broke).
+
+The dashboard page has no dedicated automated test (apps/web has no
+unit-test runner at all — `package.json` has no `test` script, same
+gap as every other page in this app) — instead verified live: dev
+API + dev web server both actually running, a real user registered,
+real localStorage-based auth, then driven through Playwright —
+create, toggle disable/enable, and delete all confirmed against the
+real rendered DOM, plus a full-page screenshot checked for visual
+consistency with the rest of the app. Also found and fixed in the
+process: `apps/web/eslint.config.js` had no `files` glob, so flat
+config's default (`.js`/`.mjs`/`.cjs` only) meant every `.jsx` page in
+this entire app — which is all of them — was silently never linted
+since that config file was created in the Phase 11 pass whose whole
+point was fixing broken lint. Fixed; a full `eslint src` run against
+every real page surfaced exactly one issue (an unescaped apostrophe in
+this feature's own new copy), fixed in the same pass.

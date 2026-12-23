@@ -25,6 +25,7 @@ model Organization {
   destinations Destination[]
   approvals    Approval[]
   auditEvents  AuditEvent[]
+  customDetectionRules CustomDetectionRule[]
   @@map("organizations")
 }
 
@@ -74,6 +75,35 @@ model Policy {
   @@index([organizationId])
   @@map("policies")
 }
+
+// An org-defined regex rule for detectCustomPatterns()
+// (apps/api/src/modules/inspection/detectors/customPattern.detector.js).
+// This is what lets a customer say "also flag any string matching
+// EMP-\d{6}" for their own internal identifiers without anyone writing
+// new detector code — previously that function took a customRules
+// argument that nothing in the real pipeline ever actually passed in;
+// this table (and inspect.service.js now reading from it) is what
+// makes it real rather than a parameter nothing calls.
+model CustomDetectionRule {
+  id             String       @id @default(uuid())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  name           String
+  // A regex source string (no flags — always run with "g", same as
+  // every other detector). Validated as a real, compilable regex at
+  // creation/update time (customDetectionRule.service.js), never at
+  // detection time, so a bad pattern is a 400 to the admin who typed
+  // it, not a 500 on every inspection afterward.
+  pattern        String
+  sensitivity    String
+  confidence     Float        @default(0.8)
+  enabled        Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+  @@map("custom_detection_rules")
+}
+
 model Decision {
   id               String       @id @default(uuid())
   organization     Organization @relation(fields: [organizationId], references: [id])

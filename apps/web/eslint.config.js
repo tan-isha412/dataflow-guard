@@ -9,6 +9,12 @@ import reactHooks from "eslint-plugin-react-hooks";
 export default [
   js.configs.recommended,
   {
+    // Without this, flat config's default file matching is .js/.mjs/.cjs
+    // only — every page in this app is .jsx, so `npm run lint` here
+    // silently linted nothing real since this file was created (found
+    // while adding CustomRulesPage.jsx and checking it actually got
+    // linted at all).
+    files: ["**/*.js", "**/*.jsx"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

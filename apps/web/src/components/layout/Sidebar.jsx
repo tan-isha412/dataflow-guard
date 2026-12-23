@@ -5,6 +5,7 @@ const NAV_ITEMS = [
   { to: "/analytics", label: "Analytics" },
   { to: "/playground", label: "Playground" },
   { to: "/policies", label: "Policies" },
+  { to: "/custom-rules", label: "Custom Rules" },
   { to: "/destinations", label: "Destinations" },
   { to: "/approvals", label: "Approvals" },
   { to: "/audit", label: "Audit Logs" },

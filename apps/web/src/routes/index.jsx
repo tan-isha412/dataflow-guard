@@ -6,6 +6,7 @@ import { RegisterPage } from "../pages/Login/RegisterPage.jsx";
 import { DashboardPage } from "../pages/Dashboard/DashboardPage.jsx";
 import { PlaygroundPage } from "../pages/Playground/PlaygroundPage.jsx";
 import { PoliciesPage } from "../pages/Policies/PoliciesPage.jsx";
+import { CustomRulesPage } from "../pages/CustomRules/CustomRulesPage.jsx";
 import { DestinationsPage } from "../pages/Destinations/DestinationsPage.jsx";
 import { ApprovalsPage } from "../pages/Approvals/ApprovalPage.jsx";
 import { AuditLogsPage } from "../pages/AuditLogs/AuditLogsPage.jsx";
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
           { path: "/", element: <DashboardPage /> },
           { path: "/playground", element: <PlaygroundPage /> },
           { path: "/policies", element: <PoliciesPage /> },
+          { path: "/custom-rules", element: <CustomRulesPage /> },
           { path: "/destinations", element: <DestinationsPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/audit", element: <AuditLogsPage /> },
