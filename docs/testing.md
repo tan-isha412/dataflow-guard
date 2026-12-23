@@ -409,3 +409,72 @@ detectors (e.g. the deliberately loose `PHONE` pattern matching a digit
 substring inside a Slack token or IBAN) is unchanged — detectors run
 independently with no de-duplication across types, which predates this
 work.
+
+## Site expansion (2026-12-22/23): Perplexity, and a real finding about rich-text composers
+
+Added a second adapter, `apps/extension/src/content/adapters/
+perplexityAdapter.js`, and extracted the previously ChatGPT-specific
+submit-interception logic into a shared, site-agnostic
+`submitInterception.js` (both adapters now use it — avoids duplicating
+~50 lines of security-critical click/Enter-handling code per new
+site).
+
+**This is the first adapter in the project actually checked against a
+live site**, not guessed. With network access added to a dedicated
+environment, Perplexity's real DOM was reached via headless Playwright
+(its homepage needs no login — Claude.ai hit a Cloudflare bot wall,
+Gemini needs a Google login plus many Google CDN hosts, Copilot
+redirects to a different domain entirely; none of those three were
+reachable this way, and that's stated here rather than quietly
+dropped). Real selectors confirmed live: the composer is
+`[contenteditable="true"][role="textbox"]` (no `<form>` ancestor at
+all — unlike ChatGPT), and the submit button is
+`button[aria-label="Submit"]`, which only exists once there's text in
+the composer.
+
+**A real, previously-unknown correctness gap was found and fixed**:
+Perplexity's composer is a rich-text editor (consistent with Lexical)
+that silently ignores a plain `.textContent =` + synthetic `"input"`
+event — the exact technique `chatgptAdapter.js` already used, and had
+documented as "unverified against ChatGPT's actual React internals."
+Live testing proved out that specific worry, just on a different site.
+A follow-up attempt using a synthetic `InputEvent` + `execCommand`
+partially worked but produced duplicated/garbled text — worse than a
+clean no-op. Real OS-level trusted keyboard input (dispatched via
+Playwright's CDP-level control) reliably worked, which confirms the
+element genuinely accepts input — but a browser extension content
+script cannot dispatch trusted input events; that's a hard Chrome
+platform restriction, not a bug in this codebase.
+
+Fix applied to BOTH adapters (perplexityAdapter.js and, retroactively,
+chatgptAdapter.js): `setPromptText`/`submitApproved` now re-read the
+composer after writing and verify the write actually landed before
+ever clicking submit. If it didn't land, they return `false` rather
+than clicking submit with the original, still-unredacted content while
+the rest of the system believes the redacted version was sent — fail
+closed, the same philosophy already applied to the inspection
+pipeline elsewhere in this project. Covered by a dedicated test in
+`tests/perplexityAdapter.test.js` that simulates a composer whose
+`textContent` setter silently no-ops, and asserts `submitApproved`
+returns `false` and never clicks the real button.
+
+**Practical implication, stated plainly**: on a composer that rejects
+synthetic writes, BLOCK and ALLOW (which never rewrite content) still
+work correctly; REQUIRE_APPROVAL-approved-as-is also works (no rewrite
+needed when the approved content matches what's already there); but
+REDACT and "approve with edits" will now correctly refuse to submit
+rather than silently leak the original — a safe failure, not a silent
+one, but still a real feature gap on any site whose composer behaves
+this way. Whether chatgpt.com's real composer has the same problem is
+still unknown (still never reached live — see the gap at the top of
+this document).
+
+```
+Test Files  14 passed (14)
+     Tests  131 passed (131)
+```
+(apps/extension, real run this date — up from 13/113 before this
+work: +1 file/+18 tests net, after accounting for the chatgptAdapter
+refactor which changed zero externally-visible behavior, verified by
+all of chatgptAdapter.test.js's pre-existing 23 tests still passing
+unchanged.)

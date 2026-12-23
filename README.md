@@ -244,8 +244,8 @@ Runs Vitest across `api`, `worker`, and `extension` (unit + integration
 [Local setup](#local-setup) above). Real, measured results as of the
 detector-expansion pass: **50/51** API test files (**186/187** tests —
 see `docs/testing.md`'s "Detector expansion" section for the one
-pre-existing, unrelated failure), **13/13** extension test files
-(**113/113** tests), **1/1** worker test — see `docs/testing.md` for
+pre-existing, unrelated failure), **14/14** extension test files
+(**131/131** tests), **1/1** worker test — see `docs/testing.md` for
 the full breakdown, every real bug found and fixed along the way, and
 one honest gap (`approvalExpiry.processor.js` has no dedicated test).
 
@@ -322,6 +322,9 @@ every step here without any manual setup):
    activity — stat counts, the risk-over-time chart, and a feed entry
    per decision with actor, destination, detection type, risk, and
    which policy matched.
+9. The same steps work on `https://www.perplexity.ai` (no login
+   needed to reach its composer) — the Audit Logs entry's destination
+   will say Perplexity instead of ChatGPT.
 
 Every step above is real functionality exercised end-to-end (this
 exact sequence, run against a live local backend, is what
@@ -361,8 +364,14 @@ exists (see below), it's named, not hidden behind language like that.
   extension's locally stored token only; a stolen access token remains
   valid for up to 15 minutes (its own expiry), a stolen refresh token
   for up to 7 days, regardless of logout.
-- **One supported AI site** (ChatGPT) — see
-  [Features](#features)/`docs/architecture.md`.
+- **Two supported AI sites** (ChatGPT, Perplexity) — see
+  [Features](#features)/`docs/architecture.md`. ChatGPT's adapter
+  selectors are still unverified against the live site (see
+  `docs/testing.md`); Perplexity's were verified live, and that
+  verification surfaced a real limitation that applies to both: a
+  rich-text composer can silently ignore a synthetic write, so
+  REDACT/approve-with-edits now verify the write landed before
+  submitting rather than assume it worked.
 - **Detection is pattern-based**, not ML-based content understanding —
   sensitive data in a form that doesn't match a known pattern won't be
   caught.

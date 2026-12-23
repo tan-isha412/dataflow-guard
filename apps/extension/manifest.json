@@ -13,7 +13,12 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
+      ],
       "js": ["src/content/content-script.js"],
       "run_at": "document_idle"
     }
@@ -21,7 +26,12 @@
   "web_accessible_resources": [
     {
       "resources": ["src/content/adapters/*.js", "src/content/interception/*.js", "src/shared/*.js"],
-      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"]
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
+      ]
     }
   ],
   "permissions": ["storage"],

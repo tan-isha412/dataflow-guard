@@ -1,13 +1,14 @@
 import { chatgptAdapter } from "./chatgptAdapter.js";
+import { perplexityAdapter } from "./perplexityAdapter.js";
 
 /**
- * All registered adapters. Adding Claude/Gemini later means adding one
+ * All registered adapters. Adding a new site means adding one
  * import + one array entry here — nothing else in the extension (content
  * script bootstrapping, background, popup) needs to change, because
  * everything downstream only ever talks to the AiWebsiteAdapter contract
  * from baseAdapter.js, never to a specific site's DOM.
  */
-const ADAPTERS = [chatgptAdapter];
+const ADAPTERS = [chatgptAdapter, perplexityAdapter];
 
 /**
  * Finds the adapter (if any) that owns the given page. A single

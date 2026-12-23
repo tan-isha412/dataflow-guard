@@ -92,14 +92,19 @@ Manifest V3, no bundler — plain ES modules, built by
 `scripts/build.js` into `dist/` (dev vs. `--production` only changes
 `API_BASE_URL`/`host_permissions`, never the code).
 
-- **`content-script.js`** — matched only on `chatgpt.com`/
-  `chat.openai.com` (`manifest.json`'s `content_scripts.matches`).
-  Loads an **adapter** (`content/adapters/chatgptAdapter.js`, the only
-  adapter implemented — see "Supported sites" below) that knows that
-  one site's DOM (`#prompt-textarea`, `[data-testid="send-button"]`)
-  and wires it to `content/interception/promptInterceptor.js`, which
-  is 100% site-agnostic — it only knows "an attempt happened, here's
-  the text," never any DOM detail.
+- **`content-script.js`** — matched on `chatgpt.com`/`chat.openai.com`
+  and `www.perplexity.ai`/`perplexity.ai` (`manifest.json`'s
+  `content_scripts.matches`). `content/adapters/registry.js` picks the
+  right **adapter** for the current page by hostname —
+  `chatgptAdapter.js` or `perplexityAdapter.js` — each of which knows
+  only that one site's DOM and wires it to
+  `content/interception/promptInterceptor.js` via
+  `content/adapters/submitInterception.js`'s shared, site-agnostic
+  click/Enter-interception logic.
+  `promptInterceptor.js` itself is 100% site-agnostic — it only knows
+  "an attempt happened, here's the text," never any DOM detail.
+  Perplexity's selectors were verified live against the real site;
+  ChatGPT's remain unverified (see `docs/testing.md`).
 - **`promptInterceptor.js`** — the actual interception state machine:
   dedups concurrent submit attempts (double-click, Enter+button race),
   shows an "inspecting" panel, sends `PROMPT_SUBMISSION` to the

@@ -1,5 +1,6 @@
 import { defineAdapter } from "./baseAdapter.js";
 import { DESTINATION_TYPES } from "./destinationTypes.js";
+import { createSubmitInterception } from "./submitInterception.js";
 
 const CHATGPT_HOSTNAMES = new Set(["chatgpt.com", "chat.openai.com"]);
 
@@ -75,12 +76,6 @@ function writeText(el, text, windowRef) {
  * with the real document/window.
  */
 export function createChatgptAdapter(documentRef = globalThis.document, windowRef = globalThis.window) {
-  // Module... well, factory-scoped state: true while the extension
-  // itself is in the middle of re-submitting an approved/redacted
-  // prompt, so the same click/Enter that WE trigger isn't intercepted
-  // as a second "user" attempt (the loop-prevention boundary).
-  let approvedSubmissionInFlight = false;
-
   function locatePromptInput() {
     return queryFirst(documentRef, PROMPT_INPUT_SELECTORS);
   }
@@ -100,6 +95,13 @@ export function createChatgptAdapter(documentRef = globalThis.document, windowRe
     return true;
   }
 
+  const interception = createSubmitInterception({
+    documentRef,
+    locatePromptInput,
+    locateSubmitButton,
+    getCurrentPromptText
+  });
+
   function submitApproved(finalContent) {
     const input = locatePromptInput();
     const button = locateSubmitButton();
@@ -107,70 +109,24 @@ export function createChatgptAdapter(documentRef = globalThis.document, windowRe
 
     if (extractText(input).trim() !== finalContent.trim()) {
       writeText(input, finalContent, windowRef);
-    }
-
-    approvedSubmissionInFlight = true;
-    button.click();
-    // The click is dispatched and handled synchronously by our own
-    // capture-phase listener (see onSubmitAttempt below) before this
-    // line resumes, so it's safe to clear the flag right after.
-    approvedSubmissionInFlight = false;
-    return true;
-  }
-
-  function onSubmitAttempt(callback) {
-    function isComposing(event) {
-      return event.isComposing === true;
-    }
-
-    function handleAttempt(event) {
-      if (approvedSubmissionInFlight) {
-        return; // our own re-submission — let it through untouched
-      }
-
-      const content = getCurrentPromptText();
-      if (!content) {
-        return; // nothing to inspect; let the site's own empty-input handling run
-      }
-
-      // Stop the site from ever seeing this attempt until a decision
-      // comes back — the central security property of Phase 5.
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      callback(content);
-    }
-
-    function handleClick(event) {
-      const button = locateSubmitButton();
-      if (button && (event.target === button || button.contains(event.target))) {
-        handleAttempt(event);
+      // Verify the write actually landed before ever clicking submit.
+      // Confirmed live against a real site (see perplexityAdapter.js's
+      // file-level note): some rich-text composers silently ignore a
+      // synthetic DOM write, which — without this check — would submit
+      // the ORIGINAL, unredacted content while the rest of the system
+      // believes the redacted version was sent. Not yet seen on
+      // chatgpt.com itself (still unverified live either way, see the
+      // limitation note above), but cheap enough to guard against
+      // everywhere rather than assume it can't happen here too.
+      if (extractText(input).trim() !== finalContent.trim()) {
+        return false;
       }
     }
 
-    function handleKeydown(event) {
-      if (event.key !== "Enter" || event.shiftKey || isComposing(event)) {
-        return;
-      }
-      const input = locatePromptInput();
-      if (input && (event.target === input || input.contains(event.target))) {
-        handleAttempt(event);
-      }
-    }
-
-    // Listening on `document` in the CAPTURE phase — rather than on the
-    // input/button elements directly — means this keeps working even
-    // when ChatGPT's React tree unmounts and re-mounts those elements
-    // (a fresh querySelector happens on every event, never a stale
-    // cached reference), and it runs before the site's own bubble-phase
-    // handlers, which is what makes preventDefault()/
-    // stopImmediatePropagation() actually effective.
-    documentRef.addEventListener("click", handleClick, true);
-    documentRef.addEventListener("keydown", handleKeydown, true);
-
-    return function unsubscribe() {
-      documentRef.removeEventListener("click", handleClick, true);
-      documentRef.removeEventListener("keydown", handleKeydown, true);
-    };
+    return interception.markApprovedSubmission(() => {
+      button.click();
+      return true;
+    });
   }
 
   return defineAdapter({
@@ -195,7 +151,7 @@ export function createChatgptAdapter(documentRef = globalThis.document, windowRe
 
     locatePromptInput,
     getCurrentPromptText,
-    onSubmitAttempt,
+    onSubmitAttempt: interception.onSubmitAttempt,
     setPromptText,
     submitApproved
   });

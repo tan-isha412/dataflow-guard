@@ -7,6 +7,11 @@ describe("resolveAdapter", () => {
     expect(adapter?.id).toBe("chatgpt");
   });
 
+  it("resolves the Perplexity adapter for a perplexity.ai URL", () => {
+    const adapter = resolveAdapter(new URL("https://www.perplexity.ai/"));
+    expect(adapter?.id).toBe("perplexity");
+  });
+
   it("returns null for an unsupported website", () => {
     const adapter = resolveAdapter(new URL("https://www.example.com/"));
     expect(adapter).toBeNull();
